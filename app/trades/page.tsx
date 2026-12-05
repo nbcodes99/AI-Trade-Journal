@@ -43,9 +43,6 @@ import {
   X,
 } from "lucide-react";
 import Link from "next/link";
-import { getTradeRoi, getTradeDate, type Trade } from "@/lib/tradeCalculations";
-import router from "next/router";
-import { motion } from "framer-motion";
 import { useRouter } from "next/navigation";
 
 type SortKey = "date" | "asset" | "roi" | "result" | "trade_type";
@@ -102,6 +99,19 @@ export default function Trades() {
     return isNaN(r) ? 0 : r;
   };
 
+  const getPnl = (t: any) => {
+    const p = typeof t.pnl === "string" ? parseFloat(t.pnl) : t.pnl;
+    return isNaN(p) ? 0 : p;
+  };
+
+  const formatMoney = (value: number) =>
+    new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency: "USD",
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(value);
+
   const InfoItem = ({ label, value }: { label: string; value: any }) => (
     <div className="rounded-xl border border-border bg-muted/20 p-3">
       <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1">
@@ -115,6 +125,8 @@ export default function Trades() {
   const wins = trades.filter((t) => t.result === "win").length;
   const losses = trades.filter((t) => t.result === "loss").length;
   const totalRoi = trades.reduce((a, t) => a + getRoi(t), 0);
+  const totalPnl = trades.reduce((a, t) => a + getPnl(t), 0);
+  const pnlPositive = totalPnl >= 0;
   const winRate = trades.length
     ? ((wins / trades.length) * 100).toFixed(1)
     : "0.0";
@@ -127,6 +139,7 @@ export default function Trades() {
         (t) =>
           (t.asset || "").toLowerCase().includes(q) ||
           (t.setup || "").toLowerCase().includes(q) ||
+          (t.strategy || "").toLowerCase().includes(q) ||
           (t.emotion || "").toLowerCase().includes(q),
       );
     }
@@ -228,12 +241,14 @@ export default function Trades() {
                 parseFloat(winRate) >= 50 ? "text-primary" : "text-destructive",
             },
             {
-              label: "Total ROI",
+              label: "Net P&L",
               value: loading
                 ? null
-                : `${totalRoi >= 0 ? "+" : ""}${totalRoi.toFixed(2)}%`,
+                : pnlPositive
+                  ? `+${formatMoney(totalPnl)}`
+                  : `-${formatMoney(Math.abs(totalPnl))}`,
               sub: "cumulative",
-              color: totalRoi >= 0 ? "text-primary" : "text-destructive",
+              color: pnlPositive ? "text-primary" : "text-destructive",
             },
             {
               label: "Avg ROI",
@@ -464,8 +479,11 @@ export default function Trades() {
                           )}
                         </TableCell>
 
-                        <TableCell className="py-3.5 text-sm text-muted-foreground max-w-[120px] truncate">
-                          {trade.setup || "—"}
+                        <TableCell
+                          className="py-3.5 text-sm text-muted-foreground max-w-[120px] truncate"
+                          title={trade.setup || trade.strategy || undefined}
+                        >
+                          {trade.setup || trade.strategy || "—"}
                         </TableCell>
 
                         <TableCell className="py-3.5 text-sm text-muted-foreground">
@@ -644,7 +662,9 @@ export default function Trades() {
 
                     <InfoItem
                       label="Setup"
-                      value={selectedTrade.setup || "—"}
+                      value={
+                        selectedTrade.setup || selectedTrade.strategy || "—"
+                      }
                     />
 
                     <InfoItem

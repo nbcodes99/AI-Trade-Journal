@@ -1,240 +1,396 @@
+"use client";
+
+import { useRef, type ReactNode } from "react";
+import Link from "next/link";
+import { motion, useInView } from "framer-motion";
+import {
+  ArrowRight,
+  BarChart2,
+  Bell,
+  BookOpen,
+  Brain,
+  CalendarDays,
+  CheckCircle2,
+  FileText,
+  Layers,
+  MessageSquare,
+  Plug,
+  Shield,
+  Sparkles,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { ModeToggle } from "../components/ModeToggle";
+import { Reveal } from "../components/landing/Reveal";
+import {
+  AppWindow,
+  SCREENS,
+  type ScreenId,
+} from "../components/landing/AppScreens";
 
-const features = [
+interface Feature {
+  screen: ScreenId;
+  icon: typeof Brain;
+  tag: string;
+  pro: boolean;
+  title: string;
+  description: string;
+  bullets: string[];
+  note?: string;
+}
+
+const FEATURES: Feature[] = [
   {
-    icon: "📓",
-    tag: "Trade Logging",
-    title: "Journal Every Trade with Precision",
+    screen: "insights",
+    icon: Brain,
+    tag: "AI Insights",
+    pro: true,
+    title: "A coach, not a report",
     description:
-      "Log entries, exits, thesis, and emotions in seconds. Build a structured playbook that reveals your true trading identity over time.",
+      "Glint reads your synced trades for what happened and your journal for why, then writes the coaching in plain words.",
     bullets: [
-      "Entry & exit price, size, and timing",
-      "Thesis tagging + emotional state tracking",
-      "Strategy and setup categorization",
+      "A trader health score, with what drags it down and what lifts it",
+      "Six behaviours checked: revenge trading, overtrading, early exits, impulsive entries, emotional trading and switching strategies",
+      "Your most repeated mistakes, counted from your journal reflections",
+      "A three step improvement plan, each step with an action and a goal",
+      "Download the whole thing as a PDF",
     ],
-    accent: "from-primary/20 to-primary/5",
-    border: "border-primary/20",
-    badge: "bg-primary/15 text-primary",
   },
   {
-    icon: "📊",
-    tag: "Analytics",
-    title: "See the Patterns You've Been Missing",
+    screen: "journal",
+    icon: BookOpen,
+    tag: "Trade journal",
+    pro: false,
+    title: "Capture the why behind every trade",
     description:
-      "Transform raw trade data into visual intelligence. Understand which setups win, when you perform best, and where you're leaving money on the table.",
+      "Numbers show what happened. A short journal shows why, and that is where your habits hide.",
     bullets: [
-      "Win rate, P&L, and R:R breakdowns",
-      "Best setup & time-of-day analysis",
-      "Streak tracking and drawdown curves",
-      "Comparison across weeks, months, and strategies",
+      "A four step flow: strategy, mindset, execution and reflection",
+      "Emotions, confidence, plan adherence and execution rating",
+      "Tag the mistakes you made, like moving a stop or entering early",
+      "Add notes and a chart screenshot to any trade",
+      "Merge partial closes into one position",
     ],
-    accent: "from-secondary/20 to-secondary/5",
-    border: "border-secondary/20",
-    badge: "bg-secondary/15 text-secondary-foreground",
   },
   {
-    icon: "🤖",
-    tag: "AI Coach",
-    title: "An Analyst Who Knows Your Book",
+    screen: "brokers",
+    icon: Plug,
+    tag: "Broker sync",
+    pro: true,
+    title: "Sync MT4 and MT5 accounts",
     description:
-      "Get personalized insight on your behavior, habits, and missed opportunities. The AI Coach reads your journal and delivers honest feedback — like a mentor who never sleeps.",
+      "Connect an account once and your trades import on their own, ready to journal.",
     bullets: [
-      "Weekly performance summaries",
-      "Pattern-based trading suggestions",
-      "Risk exposure alerts",
-      "Behavioral nudges and journaling prompts",
+      "Works with Exness, IC Markets, Pepperstone, XM, HFM, FXPro, OANDA and more",
+      "Prop firm accounts too, including FTMO, FundedNext, The5ers, E8 or any other MT4 or MT5 account",
+      "Connect with the read-only investor password, so nothing can be traded",
+      "Synced trades land in your Trades page with a reminder to journal them",
     ],
-    accent: "from-primary/10 via-secondary/10 to-accent/10",
-    border: "border-primary/10",
-    badge: "bg-primary/10 text-primary",
+    note: "MT4 and MT5 only for now. cTrader, DXtrade, Match-Trader and TradeLocker accounts are not supported yet.",
   },
   {
-    icon: "🛡️",
+    screen: "risk",
+    icon: Shield,
     tag: "Risk Manager",
-    title: "Trade Bigger by Risking Smarter",
+    pro: true,
+    title: "Stay inside your own rules",
     description:
-      "Define your rules, set position sizing models, and let Glint flag violations before they become regrets. Stay in the game longer by respecting the math.",
+      "Set your limits once. Glint watches them for you and speaks up before a bad day gets worse.",
     bullets: [
-      "Max daily loss and drawdown limits",
-      "Position sizing calculator (fixed/% risk)",
-      "Pre-trade checklist enforcement",
-      "Alert before breaching defined thresholds",
+      "Six rules: risk per trade, daily loss, weekly drawdown, trades per day, minimum R:R and position size",
+      "Live status for each limit: safe, warning or breached",
+      "A warning after three losses in a row",
+      "Alerts on any page when you are close to a limit or past it",
+      "A position size calculator and your own pre-trade checklist",
     ],
-    accent: "from-destructive/10 to-destructive/5",
-    border: "border-destructive/20",
-    badge: "bg-destructive/10 text-destructive",
   },
   {
-    icon: "🔗",
-    tag: "Integrations",
-    title: "Plug In and Go",
+    screen: "calendar",
+    icon: CalendarDays,
+    tag: "Calendar",
+    pro: false,
+    title: "Every trading day at a glance",
     description:
-      "Import trades with a single click. Spend less time entering data and more time analyzing it.",
+      "See which days made money and which ones cost you, without opening a single report.",
     bullets: [
-      "CSV import",
-      "Webhook-based auto-logging",
-      "Chart snapshot uploads",
-      "Export PDF",
+      "Daily P&L on a month grid, with colour that deepens as the result grows",
+      "Net P&L, win rate, trading days and best day for 1M, 3M, 6M, YTD or 1Y",
+      "Tap a day to see its trades, then open any trade",
     ],
-    accent: "from-muted/60 to-muted/20",
-    border: "border-border",
-    badge: "bg-muted text-muted-foreground",
+  },
+  {
+    screen: "trades",
+    icon: BookOpen,
+    tag: "Trades",
+    pro: false,
+    title: "Your full trade log",
+    description: "Every trade in one place, easy to search and easy to sort.",
+    bullets: [
+      "Search by asset, setup or emotion",
+      "Filter by result and by long or short",
+      "Sort by asset, type, result or ROI and page through your history",
+      "Open any trade to see its journal and review",
+    ],
   },
 ];
 
-const stats = [
-  { value: "50+", label: "Active Traders" },
-  { value: "3k+", label: "Trades Logged" },
-  { value: "68%", label: "Avg WR" },
-  { value: "4.9★", label: "User Rating" },
+const MORE = [
+  {
+    icon: BarChart2,
+    title: "Dashboard",
+    desc: "Equity curve, win rate, net P&L, recent trades, journal progress and your recent form.",
+    pro: false,
+  },
+  {
+    icon: MessageSquare,
+    title: "AI coach chat",
+    desc: "Ask questions about your trading and get answers based on your own history.",
+    pro: true,
+  },
+  {
+    icon: FileText,
+    title: "PDF coaching report",
+    desc: "Download your insights as a clean PDF to keep or share with a mentor.",
+    pro: true,
+  },
+  {
+    icon: Bell,
+    title: "Journal reminders",
+    desc: "A bell tells you which trades still need a journal, so nothing slips by.",
+    pro: false,
+  },
+  {
+    icon: Layers,
+    title: "Merge partial closes",
+    desc: "Combine trades closed in parts into one position before you journal them.",
+    pro: false,
+  },
+  {
+    icon: Sparkles,
+    title: "Light and dark theme",
+    desc: "Switch the look of the app to whatever is easier on your eyes.",
+    pro: false,
+  },
 ];
+
+function Shot({ id }: { id: ScreenId }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const seen = useInView(ref, { once: true, margin: "-80px" });
+  const { Component, url, nav } = SCREENS[id];
+  return (
+    <div ref={ref} className="relative min-w-0">
+      <div className="absolute -inset-4 -z-10 rounded-[2rem] bg-primary/10 blur-2xl" />
+      <AppWindow url={url} nav={nav}>
+        {seen ? <Component /> : null}
+      </AppWindow>
+    </div>
+  );
+}
+
+function Badge({ pro }: { pro: boolean }) {
+  return (
+    <span
+      className={`rounded-md border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+        pro
+          ? "border-primary/30 bg-primary/10 text-primary"
+          : "border-border bg-muted text-muted-foreground"
+      }`}
+    >
+      {pro ? "Pro" : "Free"}
+    </span>
+  );
+}
+
+function Bullets({ items }: { items: string[] }) {
+  return (
+    <motion.ul
+      initial="hidden"
+      whileInView="show"
+      viewport={{ once: true, margin: "-60px" }}
+      variants={{ hidden: {}, show: { transition: { staggerChildren: 0.08 } } }}
+      className="space-y-2 flex flex-col"
+    >
+      {items.map((b) => (
+        <motion.li
+          key={b}
+          variants={{
+            hidden: { opacity: 0, x: -12 },
+            show: { opacity: 1, x: 0 },
+          }}
+          className="flex items-start gap-3 text-sm leading-relaxed text-muted-foreground"
+        >
+          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+          <span>{b}</span>
+        </motion.li>
+      ))}
+    </motion.ul>
+  );
+}
+
+function Block({ children }: { children: ReactNode }) {
+  return (
+    <div className="grid items-center gap-10 lg:grid-cols-2 lg:gap-16">
+      {children}
+    </div>
+  );
+}
 
 export default function Features() {
   return (
-    <main className="min-h-screen">
-      {/* <ModeToggle /> */}
-
-      <section className="relative mx-auto flex w-full flex-col items-center gap-6 px-5 py-20 text-center md:px-10">
-        <div className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_80%_50%_at_50%_-10%,hsl(var(--primary)/0.12),transparent)]" />
-        <span className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-4 py-1.5 text-xs font-semibold uppercase tracking-widest text-primary">
-          ✦ Platform Features
-        </span>
-        <h1 className="max-w-3xl text-5xl font-extrabold leading-tight tracking-tight text-foreground md:text-6xl">
-          Everything a Serious{" "}
-          <span className="text-primary">Trader Needs</span>
-        </h1>
-        <p className="max-w-xl text-lg text-muted-foreground">
-          Glint is built from the ground up for traders who want to go from
-          reactive to systematic — with tools that grow alongside your edge.
-        </p>
-        <div className="flex gap-3">
-          <Button asChild size="lg" className="font-semibold">
-            <a href="/signup">Start for Free</a>
-          </Button>
-          <Button asChild variant="outline" size="lg" className="font-semibold">
-            <a href="/pricing">View Pricing</a>
-          </Button>
-        </div>
-      </section>
-
-      <section className="border-y border-border bg-muted/40 py-8 overflow-hidden">
-        <div className="flex w-max animate-marquee gap-16 px-8 md:hidden">
-          {[...stats, ...stats].map((s, i) => (
-            <div key={i} className="flex flex-col items-center gap-1 min-w-max">
-              <span className="text-3xl font-extrabold text-primary">
-                {s.value}
-              </span>
-              <span className="text-sm text-muted-foreground">{s.label}</span>
-            </div>
-          ))}
-        </div>
-
-        <div className="hidden md:grid mx-auto grid-cols-4 gap-8 px-10">
-          {stats.map((s) => (
-            <div key={s.label} className="flex flex-col items-center gap-1">
-              <span className="text-3xl font-extrabold text-primary">
-                {s.value}
-              </span>
-              <span className="text-sm text-muted-foreground">{s.label}</span>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section className="mx-auto flex w-full max-w-7xl flex-col gap-24 px-5 py-24 md:px-10 text-center">
-        {features.map((f, i) => (
-          <div
-            key={f.tag}
-            className={`grid items-center gap-10 lg:grid-cols-2 ${
-              i % 2 !== 0 ? "lg:[direction:rtl]" : ""
-            }`}
+    <main className="min-h-screen overflow-x-hidden bg-background">
+      <section className="relative px-5 pb-16 pt-16 text-center md:px-10 md:pt-24">
+        <div className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_80%_50%_at_50%_-10%,hsl(var(--primary)/0.14),transparent)]" />
+        <div className="absolute inset-0 -z-10 bg-[linear-gradient(hsl(var(--border)/0.3)_1px,transparent_1px),linear-gradient(90deg,hsl(var(--border)/0.3)_1px,transparent_1px)] bg-[size:48px_48px] [mask-image:radial-gradient(ellipse_70%_60%_at_50%_30%,black,transparent)]" />
+        <div className="mx-auto flex max-w-3xl flex-col items-center gap-6">
+          <motion.span
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-4 py-1.5 text-xs font-bold uppercase tracking-widest text-primary"
           >
-            <div
-              className={`space-y-5 ${i % 2 !== 0 ? "lg:[direction:ltr]" : ""}`}
+            <Sparkles className="h-3.5 w-3.5" /> Platform features
+          </motion.span>
+          <motion.h1
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.1, duration: 0.6 }}
+            className="text-4xl font-extrabold leading-[1.08] tracking-tight text-foreground sm:text-5xl md:text-6xl"
+          >
+            Everything a serious{" "}
+            <span className="text-primary">trader needs</span>
+          </motion.h1>
+          <motion.p
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.25, duration: 0.6 }}
+            className="max-w-xl text-lg leading-relaxed text-muted-foreground"
+          >
+            Glint takes you from reactive to systematic. Here is what is inside
+            the app today.
+          </motion.p>
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.4, duration: 0.6 }}
+            className="flex flex-wrap justify-center gap-3"
+          >
+            <Button
+              asChild
+              size="lg"
+              className="h-12 gap-2 px-7 font-bold shadow-lg shadow-primary/25"
             >
-              <span
-                className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-wider ${f.badge}`}
-              >
-                {f.icon} {f.tag}
-              </span>
-              <h2 className="text-3xl font-extrabold leading-snug text-foreground md:text-4xl">
-                {f.title}
-              </h2>
-              <p className="text-muted-foreground text-base leading-relaxed">
-                {f.description}
-              </p>
-              <ul className="space-y-2">
-                {f.bullets.map((b) => (
-                  <li
-                    key={b}
-                    className="flex items-start gap-2 text-sm text-muted-foreground"
-                  >
-                    <span className="mt-0.5 text-primary">✓</span>
-                    {b}
-                  </li>
-                ))}
-              </ul>
-            </div>
+              <Link href="/signup">
+                Start for free <ArrowRight className="h-4 w-4" />
+              </Link>
+            </Button>
+            <Button
+              asChild
+              size="lg"
+              variant="outline"
+              className="h-12 px-7 font-bold"
+            >
+              <Link href="/pricing">View pricing</Link>
+            </Button>
+          </motion.div>
+        </div>
+      </section>
 
-            <div
-              className={`rounded-3xl border ${f.border} bg-gradient-to-br ${f.accent} p-8 backdrop-blur-sm ${
-                i % 2 !== 0 ? "lg:[direction:ltr]" : ""
-              }`}
-            >
-              <div className="space-y-4">
+      <section className="mx-auto flex max-w-6xl flex-col gap-24 px-5 py-2 md:gap-32 md:px-10 md:py-8">
+        {FEATURES.map((f, i) => (
+          <Block key={f.tag}>
+            <Reveal className={i % 2 ? "lg:order-2" : ""}>
+              <div className="space-y-5">
                 <div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-background/60 text-xl shadow-sm">
-                    {f.icon}
-                  </div>
-                  <div>
-                    <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                      {f.tag}
-                    </p>
-                    <p className="text-sm font-bold text-foreground">
-                      Live Preview
-                    </p>
-                  </div>
+                  <span className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-xs font-bold uppercase tracking-wider text-primary">
+                    <f.icon className="h-3.5 w-3.5" /> {f.tag}
+                  </span>
+                  <Badge pro={f.pro} />
                 </div>
-                <div className="space-y-3">
-                  {f.bullets.map((b, j) => (
-                    <div
-                      key={b}
-                      className="flex items-center justify-between rounded-xl bg-background/50 px-4 py-3 shadow-sm text-left"
-                      style={{ opacity: 1 - j * 0.1 }}
-                    >
-                      <span className="text-xs font-medium text-muted-foreground">
-                        {b}
-                      </span>
-                      <span className="h-2 w-2 rounded-full bg-primary hidden md:block" />
-                    </div>
-                  ))}
-                </div>
+                <h2 className="text-3xl font-extrabold leading-tight tracking-tight text-foreground md:text-4xl">
+                  {f.title}
+                </h2>
+                <p className="text-base leading-relaxed text-muted-foreground">
+                  {f.description}
+                </p>
+                <Bullets items={f.bullets} />
+                {f.note && (
+                  <p className="rounded-xl border border-border bg-muted/40 px-4 py-3 text-xs leading-relaxed text-muted-foreground">
+                    {f.note}
+                  </p>
+                )}
               </div>
-            </div>
-          </div>
+            </Reveal>
+            <Reveal delay={0.1} className={i % 2 ? "lg:order-1" : ""}>
+              <Shot id={f.screen} />
+            </Reveal>
+          </Block>
         ))}
       </section>
 
-      <section className="relative mx-auto mb-20 max-w-5xl overflow-hidden rounded-3xl px-5 md:px-10">
-        <div className="rounded-3xl bg-gradient-to-r from-primary via-primary/80 to-secondary p-12 text-center text-primary-foreground shadow-2xl">
-          <div className="absolute inset-0 rounded-3xl bg-[radial-gradient(ellipse_60%_80%_at_50%_-20%,rgba(255,255,255,0.15),transparent)]" />
-          <h2 className="relative text-4xl font-extrabold tracking-tight">
-            Ready to Trade with an Edge?
-          </h2>
-          <p className="relative mx-auto mt-3 max-w-lg text-primary-foreground/80">
-            Join thousands of traders who replaced guesswork with data. Free to
-            start, no credit card required.
-          </p>
-          <div className="relative mt-6 flex flex-wrap justify-center gap-3">
-            <Button asChild size="lg">
-              <a href="/signup">Get Started Free</a>
-            </Button>
-            <Button asChild variant="secondary" size="lg">
-              <a href="/pricing">Compare Plans</a>
-            </Button>
+      <section className="border-y border-border/60 bg-muted/30 px-5 py-24 md:px-10">
+        <div className="mx-auto max-w-6xl">
+          <Reveal className="mx-auto mb-12 max-w-2xl text-center">
+            <h2 className="text-3xl font-extrabold tracking-tight text-foreground md:text-4xl">
+              And the details that add up
+            </h2>
+            <p className="mt-3 text-muted-foreground">
+              Smaller things that make the daily routine smoother.
+            </p>
+          </Reveal>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {MORE.map((m, i) => (
+              <Reveal key={m.title} delay={(i % 3) * 0.08}>
+                <motion.div
+                  whileHover={{ y: -4 }}
+                  transition={{ type: "spring", stiffness: 300, damping: 22 }}
+                  className="group h-full rounded-2xl border border-border bg-card p-6 transition-colors hover:border-primary/30"
+                >
+                  <div className="mb-4 flex items-center justify-between">
+                    <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 transition-colors group-hover:bg-primary/20">
+                      <m.icon className="h-5 w-5 text-primary" />
+                    </span>
+                    <Badge pro={m.pro} />
+                  </div>
+                  <h3 className="font-bold text-foreground">{m.title}</h3>
+                  <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
+                    {m.desc}
+                  </p>
+                </motion.div>
+              </Reveal>
+            ))}
           </div>
         </div>
+      </section>
+
+      <section className="px-5 py-24 md:px-10">
+        <Reveal className="mx-auto max-w-4xl">
+          <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary via-primary/90 to-primary/70 p-10 text-center shadow-2xl shadow-primary/20 md:p-14">
+            <div className="absolute inset-0 bg-[radial-gradient(ellipse_60%_80%_at_50%_-20%,rgba(255,255,255,0.18),transparent)]" />
+            <div className="relative space-y-6">
+              <h2 className="text-3xl font-extrabold tracking-tight text-primary-foreground md:text-4xl">
+                Ready to trade with an edge?
+              </h2>
+              <p className="mx-auto max-w-md text-primary-foreground/80">
+                Start free and upgrade only when you want the coaching, the Risk
+                Manager and broker sync.
+              </p>
+              <div className="flex flex-wrap justify-center gap-3">
+                <Button
+                  asChild
+                  size="lg"
+                  className="h-12 bg-background px-8 font-bold text-foreground hover:bg-background/90"
+                >
+                  <Link href="/signup">Get started free</Link>
+                </Button>
+                <Button
+                  asChild
+                  size="lg"
+                  variant="outline"
+                  className="h-12 border-primary-foreground/40 bg-transparent px-8 font-bold text-primary-foreground hover:bg-primary-foreground/10"
+                >
+                  <Link href="/pricing">Compare plans</Link>
+                </Button>
+              </div>
+            </div>
+          </div>
+        </Reveal>
       </section>
     </main>
   );

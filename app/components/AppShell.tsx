@@ -63,7 +63,7 @@ export default function AppShell({ children }: AppShellProps) {
       <Toaster richColors position="top-center" />
       <InstallPrompt />
       <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
-      <div className="flex flex-col flex-1 overflow-auto ml-0 md:ml-56">
+      <div className="flex flex-col flex-1 overflow-auto ml-0 md:ml-56 min-h-screen pb-16 md:pb-0">
         <TopBar />
         <main className="flex-1 bg-background p-6">
           <PageTransition>{children}</PageTransition>

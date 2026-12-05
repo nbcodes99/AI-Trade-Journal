@@ -19,6 +19,9 @@ import {
   LogOut,
   Zap,
   Shield,
+  MessageCircle,
+  CalendarDays,
+  Activity,
 } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { Button } from "@/components/ui/button";
@@ -74,11 +77,24 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
       description: "Insights",
     },
     {
+      label: "Calendar",
+      href: "/calendar",
+      icon: CalendarDays,
+      description: "Calendar",
+    },
+    {
+      label: "AI Chat",
+      href: "/ai-chat",
+      icon: MessageCircle,
+      description: "Ask questions",
+    },
+    {
       label: "Risk Manager",
       href: "/risk-manager",
       icon: Shield,
       description: "Protect capital",
     },
+    { href: "/brokers", label: "Brokers", icon: Activity },
   ];
 
   const publicLinks = [

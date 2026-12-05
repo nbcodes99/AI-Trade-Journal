@@ -30,6 +30,8 @@ import {
   Info,
 } from "lucide-react";
 import { Spinner } from "@radix-ui/themes";
+import { evaluateRisk } from "@/lib/riskEngine";
+import { localTz } from "@/lib/tradeCalculations";
 
 interface RiskRules {
   account_balance: number;
@@ -228,6 +230,8 @@ export default function RiskManager() {
   const [newCheckItem, setNewCheckItem] = useState("");
   const [isPro, setIsPro] = useState(false);
   const [checkingPro, setCheckingPro] = useState(true);
+  const [connectedBalance, setConnectedBalance] = useState(0);
+  const [connectedCount, setConnectedCount] = useState(0);
   const [activeTab, setActiveTab] = useState<
     "rules" | "calculator" | "checklist"
   >("rules");
@@ -261,33 +265,47 @@ export default function RiskManager() {
     if (!userId) return;
     const load = async () => {
       setLoadingRules(true);
-      const [rulesRes, tradesRes, checklistRes] = await Promise.all([
-        supabase.from("risk_rules").select("*").eq("user_id", userId).single(),
+      const [rulesRes, tradesRes, checklistRes, connRes] = await Promise.all([
         supabase
-          .from("trades")
+          .from("risk_rules")
           .select("*")
           .eq("user_id", userId)
-          .order("created_at", { ascending: false }),
+          .maybeSingle(),
+        supabase.from("trades").select("*").eq("user_id", userId),
         supabase
           .from("risk_checklist")
           .select("*")
           .eq("user_id", userId)
           .order("created_at", { ascending: true }),
+        supabase
+          .from("broker_connections")
+          .select("account_balance")
+          .eq("user_id", userId)
+          .eq("is_active", true),
       ]);
+
+      const total = (connRes.data || []).reduce(
+        (a: number, c: any) => a + (Number(c.account_balance) || 0),
+        0,
+      );
+      setConnectedBalance(total);
+      setConnectedCount(connRes.data?.length || 0);
 
       if (rulesRes.data) {
         const r = { ...DEFAULT_RULES, ...rulesRes.data };
+        if (total > 0) r.account_balance = total;
         setRules(r);
         setSavedRules(r);
       } else {
-        const { data: newRules } = await supabase
+        await supabase
           .from("risk_rules")
-          .insert({ user_id: userId, ...DEFAULT_RULES })
-          .select()
-          .single();
-        if (newRules) {
-          setSavedRules(DEFAULT_RULES);
-        }
+          .insert({ user_id: userId, ...DEFAULT_RULES });
+        const base = {
+          ...DEFAULT_RULES,
+          account_balance: total > 0 ? total : DEFAULT_RULES.account_balance,
+        };
+        setRules(base);
+        setSavedRules(base);
       }
 
       setTrades(tradesRes.data || []);
@@ -303,38 +321,18 @@ export default function RiskManager() {
     load();
   }, [userId]);
 
-  const getRoi = (t: any) => {
-    const value = Number(t.roi);
-    return Number.isFinite(value) ? value : 0;
-  };
-  const getPnl = (t: any) => {
-    const value = Number(t.pnl);
-    return Number.isFinite(value) ? value : 0;
-  };
-  const todayStart = startOfDay(new Date());
-  const weekStart = startOfWeek(new Date(), { weekStartsOn: 1 });
+  const tz = localTz();
+  const evaluation = useMemo(
+    () => evaluateRisk(trades, savedRules, savedRules.account_balance, tz),
+    [trades, savedRules, tz],
+  );
 
-  const todayEnd = endOfDay(new Date());
-  const weekEnd = endOfWeek(new Date(), { weekStartsOn: 1 });
-
-  const todayTrades = trades.filter((t) => {
-    const tradeDate = new Date(t.created_at);
-    return tradeDate >= todayStart && tradeDate <= todayEnd;
-  });
-
-  const weekTrades = trades.filter((t) => {
-    const tradeDate = new Date(t.created_at);
-    return tradeDate >= weekStart && tradeDate <= weekEnd;
-  });
-
-  const todayPnL = todayTrades.reduce((a, t) => a + getPnl(t), 0);
-  const weekRoi = Math.abs(weekTrades.reduce((a, t) => a + getRoi(t), 0));
-
-  const todayCount = todayTrades.length;
-  const dailyLossLimit =
-    (savedRules.max_daily_loss_pct / 100) * savedRules.account_balance;
-
-  const dailyLossUsed = todayPnL < 0 ? Math.abs(todayPnL) : 0;
+  const todayCount = evaluation.tradesToday;
+  const todayPnL = evaluation.todayNet;
+  const dailyLossUsed = evaluation.dailyLoss;
+  const dailyLossLimit = evaluation.dailyLimit;
+  const weekRoi = evaluation.weeklyLossPct;
+  const consecutiveLosses = evaluation.consecutiveLosses;
 
   const dailyStatus = getStatus(dailyLossUsed, dailyLossLimit);
   const weekStatus = getStatus(weekRoi, savedRules.max_weekly_drawdown_pct);
@@ -349,28 +347,12 @@ export default function RiskManager() {
       ? "warning"
       : "safe";
 
-  const recentTrades = trades.slice(0, 5);
-  const consecutiveLosses = (() => {
-    let count = 0;
-    for (const t of recentTrades) {
-      if (t.result === "loss") count++;
-      else break;
-    }
-    return count;
-  })();
-
   const riskScore = Math.round(
-    (1 -
-      Math.min(
-        Math.abs(todayPnL < 0 ? todayPnL : 0) / (dailyLossLimit || 1),
-        1,
-      )) *
-      40 +
+    (1 - Math.min(dailyLossUsed / (dailyLossLimit || 1), 1)) * 40 +
       (1 - Math.min(weekRoi / (savedRules.max_weekly_drawdown_pct || 1), 1)) *
         35 +
       (1 - Math.min(todayCount / (savedRules.max_trades_per_day || 1), 1)) * 25,
   );
-
   const calcResults = useMemo(() => {
     const entry = parseFloat(calcEntry);
     const stop = parseFloat(calcStop);
@@ -717,60 +699,77 @@ export default function RiskManager() {
               className="space-y-6"
             >
               <Card className="border-border">
-                <CardContent className="p-6">
+                <CardContent className="p-4 sm:p-6">
                   <div className="flex items-center gap-2 mb-4">
                     <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-muted">
                       <Target className="h-4 w-4 text-primary" />
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <p className="text-sm font-bold text-foreground">
                         Account Balance
                       </p>
                       <p className="text-xs text-muted-foreground">
-                        Base for all percentage calculations
+                        {connectedCount > 0
+                          ? `Live total from ${connectedCount} connected account${connectedCount !== 1 ? "s" : ""}`
+                          : "Base for all percentage calculations"}
                       </p>
                     </div>
-                    {rulesChanged && (
+                    {connectedCount > 0 ? (
                       <Badge
                         variant="outline"
-                        className="ml-auto text-[10px] border-amber-500/40 text-amber-500"
+                        className="ml-auto gap-1 text-[10px] border-primary/30 text-primary shrink-0"
                       >
-                        Unsaved
+                        <Lock className="h-3 w-3" /> Synced
                       </Badge>
+                    ) : (
+                      rulesChanged && (
+                        <Badge
+                          variant="outline"
+                          className="ml-auto text-[10px] border-amber-500/40 text-amber-500 shrink-0"
+                        >
+                          Unsaved
+                        </Badge>
+                      )
                     )}
                   </div>
-                  <div className="relative max-w-xs">
+                  <div className="relative w-full sm:max-w-xs">
                     <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground font-bold">
                       $
                     </span>
                     <Input
                       type="number"
-                      value={rules.account_balance}
+                      value={
+                        connectedCount > 0
+                          ? connectedBalance
+                          : rules.account_balance
+                      }
+                      readOnly={connectedCount > 0}
+                      disabled={connectedCount > 0}
                       onChange={(e) =>
                         setRule(
                           "account_balance",
                           parseFloat(e.target.value) || 0,
                         )
                       }
-                      className="pl-7 h-11 font-mono font-semibold text-lg"
+                      className="pl-7 h-11 font-mono font-semibold text-lg disabled:opacity-100 disabled:cursor-not-allowed"
                     />
                   </div>
                   <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3">
                     {[
                       {
-                        label: `Max Risk/Trade`,
+                        label: "Max Risk/Trade",
                         value: `$${((rules.max_risk_per_trade_pct / 100) * rules.account_balance).toFixed(0)}`,
                       },
                       {
-                        label: `Daily Stop`,
+                        label: "Daily Stop",
                         value: `$${((rules.max_daily_loss_pct / 100) * rules.account_balance).toFixed(0)}`,
                       },
                       {
-                        label: `Weekly Limit`,
+                        label: "Weekly Limit",
                         value: `$${((rules.max_weekly_drawdown_pct / 100) * rules.account_balance).toFixed(0)}`,
                       },
                       {
-                        label: `Max Position`,
+                        label: "Max Position",
                         value: `$${((rules.max_position_size / 100) * rules.account_balance).toFixed(0)}`,
                       },
                     ].map((s) => (

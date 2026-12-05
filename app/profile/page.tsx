@@ -46,6 +46,7 @@ import {
   CheckCircle2,
   AlertTriangle,
   Camera,
+  Link2,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Spinner } from "@/components/ui/spinner";
@@ -76,7 +77,8 @@ export default function ProfilePage() {
     total: number;
     wins: number;
     losses: number;
-    totalRoi: number;
+    netPnl: number;
+    connected: number;
   } | null>(null);
 
   const userEmail = session?.user?.email || "";
@@ -99,13 +101,18 @@ export default function ProfilePage() {
     if (!userId) return;
     const load = async () => {
       setLoadingProfile(true);
-      const [profileRes, tradesRes] = await Promise.all([
+      const [profileRes, tradesRes, connRes] = await Promise.all([
         supabase
           .from("profiles")
           .select("full_name, plan")
           .eq("id", userId)
           .single(),
-        supabase.from("trades").select("result, roi").eq("user_id", userId),
+        supabase.from("trades").select("result, pnl").eq("user_id", userId),
+        supabase
+          .from("broker_connections")
+          .select("id", { count: "exact", head: true })
+          .eq("user_id", userId)
+          .eq("is_active", true),
       ]);
 
       if (profileRes.data) {
@@ -120,16 +127,18 @@ export default function ProfilePage() {
         setIsPro(false);
       }
 
-      if (tradesRes.data) {
-        const trades = tradesRes.data;
-        const wins = trades.filter((t) => t.result === "win").length;
-        const losses = trades.filter((t) => t.result === "loss").length;
-        const totalRoi = trades.reduce((a, t) => {
-          const r = typeof t.roi === "string" ? parseFloat(t.roi) : t.roi;
-          return a + (isNaN(r) ? 0 : r);
-        }, 0);
-        setStats({ total: trades.length, wins, losses, totalRoi });
-      }
+      const trades = tradesRes.data || [];
+      const netPnl = trades.reduce((a, t) => {
+        const p = Number(t.pnl);
+        return a + (Number.isFinite(p) ? p : 0);
+      }, 0);
+      setStats({
+        total: trades.length,
+        wins: trades.filter((t) => t.result === "win").length,
+        losses: trades.filter((t) => t.result === "loss").length,
+        netPnl,
+        connected: connRes.count ?? 0,
+      });
 
       setLoadingProfile(false);
       setCheckingPro(false);
@@ -154,7 +163,7 @@ export default function ProfilePage() {
     if (!userId) return;
     setDeleting(true);
     try {
-      const res = await fetch("/api//delete", {
+      const res = await fetch("/api/user/delete", {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ userId }),
@@ -184,7 +193,13 @@ export default function ProfilePage() {
 
       if (error) throw error;
 
-      setStats({ total: 0, wins: 0, losses: 0, totalRoi: 0 });
+      setStats((s) => ({
+        total: 0,
+        wins: 0,
+        losses: 0,
+        netPnl: 0,
+        connected: s?.connected ?? 0,
+      }));
       setDeleteDataModalOpen(false);
       toast.success("All your trading data has been deleted.");
     } catch (e: any) {
@@ -382,19 +397,24 @@ export default function ProfilePage() {
                       : "text-destructive",
                 },
                 {
-                  label: "Total ROI",
-                  value: `${(stats?.totalRoi ?? 0) >= 0 ? "+" : ""}${(stats?.totalRoi ?? 0).toFixed(1)}%`,
+                  label: "Net P&L",
+                  value: `${(stats?.netPnl ?? 0) >= 0 ? "+" : "-"}$${Math.abs(
+                    stats?.netPnl ?? 0,
+                  ).toLocaleString("en-US", {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })}`,
                   icon: TrendingUp,
                   color:
-                    (stats?.totalRoi ?? 0) >= 0
+                    (stats?.netPnl ?? 0) >= 0
                       ? "text-primary"
                       : "text-destructive",
                 },
                 {
-                  label: "Best Streak",
-                  value: `${stats?.wins ?? 0}W`,
-                  icon: Award,
-                  color: "text-amber-500",
+                  label: "Connected Accounts",
+                  value: stats?.connected ?? 0,
+                  icon: Link2,
+                  color: "text-primary",
                 },
               ].map((s) => (
                 <div

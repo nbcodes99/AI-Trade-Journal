@@ -1,6 +1,6 @@
 export interface Trade {
   id: string;
-  result: string;
+  result: string | null;
   roi: number | string | null;
   pnl: number | string | null;
   entry: number | string | null;
@@ -13,330 +13,149 @@ export interface Trade {
   take_profit: number | string | null;
   created_at: string;
   date: string | null;
+  closed_at?: string | null;
   [key: string]: any;
 }
 
 export const parseNum = (val: any): number => {
   if (val === null || val === undefined || val === "") return 0;
   const n = typeof val === "string" ? parseFloat(val) : Number(val);
-  return isNaN(n) ? 0 : n;
+  return Number.isFinite(n) ? n : 0;
 };
 
-export const getTradeDate = (trade: Trade): Date =>
-  new Date(trade.date || trade.created_at);
-
-export const getTradeRoi = (trade: Trade): number => {
-  if (trade.roi !== null && trade.roi !== undefined && trade.roi !== "") {
-    return parseNum(trade.roi);
+export const localTz = (): string => {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  } catch {
+    return "UTC";
   }
-
-  const entry = parseNum(trade.entry);
-  const exit = parseNum(trade.exit);
-  const posSize = parseNum(trade.position_size);
-  const commission = parseNum(trade.commission);
-  const balance = parseNum(trade.account_balance);
-
-  if (!entry || !exit || !balance) return 0;
-
-  const direction = trade.trade_type === "short" ? -1 : 1;
-  const pnl = (exit - entry) * direction * posSize - commission;
-
-  return (pnl / balance) * 100;
 };
 
-// Add to app/lib/tradeCalculations.ts
+export const dayKeyInTz = (value: Date | string, tz: string): string =>
+  new Intl.DateTimeFormat("en-CA", {
+    timeZone: tz,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date(value));
 
-export interface RiskRules {
-  account_balance: number;
-  max_risk_per_trade_pct: number;
-  max_daily_loss_pct: number;
-  max_weekly_drawdown_pct: number;
-  max_trades_per_day: number;
-  min_rr_ratio: number;
-  max_position_size: number;
-}
+export const getTradeDayKey = (t: Trade, tz: string = localTz()): string => {
+  if (t.closed_at) return dayKeyInTz(t.closed_at, tz);
+  if (t.date) return String(t.date).slice(0, 10);
+  return dayKeyInTz(t.created_at, tz);
+};
 
-/**
- * Analyzes how well a trader followed their own risk rules across all trades.
- * Returns violation counts and an overall discipline score.
- */
-export const calcRiskCompliance = (trades: Trade[], rules: RiskRules) => {
-  if (!trades.length || !rules) {
-    return {
-      rrViolations: 0,
-      rrViolationRate: 0,
-      oversizedTrades: 0,
-      oversizedRate: 0,
-      avgRiskPerTrade: 0,
-      maxRiskTaken: 0,
-      tradesOverRiskLimit: 0,
-      disciplineScore: 0,
-      daysOverTradeLimit: 0,
-    };
-  }
+export const weekStartKey = (dayKey: string): string => {
+  const d = new Date(`${dayKey}T00:00:00Z`);
+  const dow = (d.getUTCDay() + 6) % 7;
+  d.setUTCDate(d.getUTCDate() - dow);
+  return d.toISOString().slice(0, 10);
+};
 
-  let rrViolations = 0;
-  let oversizedTrades = 0;
-  let tradesOverRiskLimit = 0;
-  let totalRiskPct = 0;
-  let maxRiskTaken = 0;
-  let validRiskCount = 0;
+export const getTradeDate = (t: Trade): Date => {
+  if (t.closed_at) return new Date(t.closed_at);
+  if (t.date) return new Date(`${String(t.date).slice(0, 10)}T12:00:00`);
+  return new Date(t.created_at);
+};
 
-  trades.forEach((t) => {
-    const entry = parseNum(t.entry);
-    const stop = parseNum(t.stop_loss);
-    const tp = parseNum(t.take_profit);
-    const posSize = parseNum(t.position_size);
-    const balance = parseNum(t.account_balance) || rules.account_balance;
-
-    // Check R:R compliance
-    if (entry && stop && tp) {
-      const risk = Math.abs(entry - stop);
-      const reward = Math.abs(tp - entry);
-      if (risk > 0) {
-        const rr = reward / risk;
-        if (rr < rules.min_rr_ratio) rrViolations++;
-      }
-    }
-
-    // Check risk % per trade
-    if (entry && stop && posSize && balance) {
-      const riskAmount = Math.abs(entry - stop) * posSize;
-      const riskPct = (riskAmount / balance) * 100;
-      totalRiskPct += riskPct;
-      validRiskCount++;
-      if (riskPct > maxRiskTaken) maxRiskTaken = riskPct;
-      if (riskPct > rules.max_risk_per_trade_pct) tradesOverRiskLimit++;
-    }
-
-    // Check position size limit
-    if (posSize && balance) {
-      const posPct = (posSize / balance) * 100;
-      if (posPct > rules.max_position_size) oversizedTrades++;
-    }
+export const sortTrades = (trades: Trade[], tz: string = localTz()): Trade[] =>
+  [...trades].sort((a, b) => {
+    const ka = getTradeDayKey(a, tz);
+    const kb = getTradeDayKey(b, tz);
+    if (ka !== kb) return ka < kb ? -1 : 1;
+    const ta = Date.parse(a.closed_at || a.created_at) || 0;
+    const tb = Date.parse(b.closed_at || b.created_at) || 0;
+    return ta - tb;
   });
 
-  // Check days where trade count exceeded limit
-  const tradesByDay: Record<string, number> = {};
-  trades.forEach((t) => {
-    const day = getTradeDate(t).toDateString();
-    tradesByDay[day] = (tradesByDay[day] || 0) + 1;
+export const getTradePnl = (t: Trade): number => {
+  if (t.pnl !== null && t.pnl !== undefined && t.pnl !== "")
+    return parseNum(t.pnl);
+  const entry = parseNum(t.entry);
+  const exit = parseNum(t.exit);
+  const size = parseNum(t.position_size);
+  if (!entry || !exit || !size) return 0;
+  const dir = t.trade_type === "short" ? -1 : 1;
+  return (exit - entry) * dir * size - parseNum(t.commission);
+};
+
+export const getTradeRoi = (t: Trade): number => {
+  const stored = parseNum(t.roi);
+  if (stored !== 0) return stored;
+  const bal = parseNum(t.account_balance);
+  return bal > 0 ? (getTradePnl(t) / bal) * 100 : 0;
+};
+
+export const getOutcome = (t: Trade): "win" | "loss" | "breakeven" => {
+  const pnl = getTradePnl(t);
+  if (pnl > 0) return "win";
+  if (pnl < 0) return "loss";
+  if (t.result === "win" || t.result === "loss") return t.result;
+  return "breakeven";
+};
+
+export const formatMoney = (n: number, signed = false): string => {
+  const abs = Math.abs(n).toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
   });
-  const daysOverTradeLimit = Object.values(tradesByDay).filter(
-    (count) => count > rules.max_trades_per_day,
-  ).length;
+  if (n < 0) return `-$${abs}`;
+  return signed ? `+$${abs}` : `$${abs}`;
+};
 
-  const avgRiskPerTrade = validRiskCount ? totalRiskPct / validRiskCount : 0;
-
-  // Discipline score (0-100): penalize violations
-  const total = trades.length;
-  const rrViolationRate = (rrViolations / total) * 100;
-  const oversizedRate = (oversizedTrades / total) * 100;
-  const riskLimitRate = (tradesOverRiskLimit / total) * 100;
-
-  const disciplineScore = Math.max(
-    0,
-    Math.round(
-      100 - rrViolationRate * 0.4 - oversizedRate * 0.3 - riskLimitRate * 0.3,
-    ),
-  );
-
+export const calcMaxDrawdown = (trades: Trade[], startBalance = 0) => {
+  let equity = 0;
+  let peak = 0;
+  let maxAmount = 0;
+  let maxPct = 0;
+  sortTrades(trades).forEach((t) => {
+    equity += getTradePnl(t);
+    if (equity > peak) peak = equity;
+    const dd = peak - equity;
+    if (dd > maxAmount) maxAmount = dd;
+    if (startBalance > 0) {
+      const base = startBalance + peak;
+      const pct = base > 0 ? (dd / base) * 100 : 0;
+      if (pct > maxPct) maxPct = pct;
+    }
+  });
   return {
-    rrViolations,
-    rrViolationRate: parseFloat(rrViolationRate.toFixed(1)),
-    oversizedTrades,
-    oversizedRate: parseFloat(oversizedRate.toFixed(1)),
-    avgRiskPerTrade: parseFloat(avgRiskPerTrade.toFixed(2)),
-    maxRiskTaken: parseFloat(maxRiskTaken.toFixed(2)),
-    tradesOverRiskLimit,
-    disciplineScore,
-    daysOverTradeLimit,
+    amount: maxAmount,
+    pct: startBalance > 0 ? maxPct : (null as number | null),
   };
 };
 
-export const getTradePnl = (trade: Trade): number => {
-  if (trade.pnl !== null && trade.pnl !== undefined && trade.pnl !== "") {
-    return parseNum(trade.pnl);
-  }
-
-  const entry = parseNum(trade.entry);
-  const exit = parseNum(trade.exit);
-  const posSize = parseNum(trade.position_size);
-  const commission = parseNum(trade.commission);
-
-  if (!entry || !exit) return 0;
-
-  const direction = trade.trade_type === "short" ? -1 : 1;
-
-  return (exit - entry) * direction * posSize - commission;
-};
-
-export const calcWinRate = (trades: Trade[]): number => {
-  if (!trades.length) return 0;
-  const wins = trades.filter((t) => t.result === "win").length;
-  return (wins / trades.length) * 100;
-};
-
-export const calcTotalRoi = (trades: Trade[]): number => {
-  if (!trades.length) return 0;
-
-  let equity = 100;
-
-  trades.forEach((trade) => {
-    equity *= 1 + getTradeRoi(trade) / 100;
-  });
-
-  return ((equity - 100) / 100) * 100;
-};
-
-export const calcAverageRoi = (trades: Trade[]): number => {
-  if (!trades.length) return 0;
-
-  return (
-    trades.reduce((sum, trade) => sum + getTradeRoi(trade), 0) / trades.length
-  );
-};
-
-export const calcBestTrade = (trades: Trade[]): number => {
-  if (!trades.length) return 0;
-  return Math.max(...trades.map((t) => getTradeRoi(t)));
-};
-
-export const calcWorstTrade = (trades: Trade[]): number => {
-  if (!trades.length) return 0;
-  return Math.min(...trades.map((t) => getTradeRoi(t)));
-};
-
-export const calcProfitFactor = (trades: Trade[]): string => {
-  const wins = trades.filter((t) => t.result === "win");
-  const losses = trades.filter((t) => t.result === "loss");
-  const grossWins = wins.reduce((s, t) => s + getTradeRoi(t), 0);
-  const grossLosses = Math.abs(losses.reduce((s, t) => s + getTradeRoi(t), 0));
-  if (grossLosses === 0) return wins.length > 0 ? "∞" : "0";
-  return (grossWins / grossLosses).toFixed(2);
-};
-
-export const calcAvgWin = (trades: Trade[]): number => {
-  const wins = trades.filter((t) => t.result === "win");
-  if (!wins.length) return 0;
-  return wins.reduce((s, t) => s + getTradeRoi(t), 0) / wins.length;
-};
-
-export const calcAvgLoss = (trades: Trade[]): number => {
-  const losses = trades.filter((t) => t.result === "loss");
-  if (!losses.length) return 0;
-  return Math.abs(
-    losses.reduce((s, t) => s + getTradeRoi(t), 0) / losses.length,
-  );
-};
-
-export const calcAvgRR = (trades: Trade[]): string => {
-  const avgWin = calcAvgWin(trades);
-  const avgLoss = calcAvgLoss(trades);
-  if (!avgLoss) return "—";
-  return (avgWin / avgLoss).toFixed(2);
-};
-
-export const calcExpectancy = (trades: Trade[]): number => {
-  if (!trades.length) return 0;
-
-  const winRate =
-    trades.filter((t) => t.result === "win").length / trades.length;
-
-  const avgWin = calcAvgWin(trades);
-  const avgLoss = calcAvgLoss(trades);
-
-  return winRate * avgWin - (1 - winRate) * avgLoss;
-};
-
-export const calcMaxDrawdown = (trades: Trade[]): number => {
-  if (!trades.length) return 0;
-
-  const sorted = [...trades].sort(
-    (a, b) => getTradeDate(a).getTime() - getTradeDate(b).getTime(),
-  );
-
-  let equity = 100;
-  let peak = 100;
-  let maxDrawdown = 0;
-
-  sorted.forEach((trade) => {
-    equity *= 1 + getTradeRoi(trade) / 100;
-
-    peak = Math.max(peak, equity);
-
-    const drawdown = ((peak - equity) / peak) * 100;
-
-    maxDrawdown = Math.max(maxDrawdown, drawdown);
-  });
-
-  return maxDrawdown;
-};
-
-export const calcRecoveryFactor = (trades: Trade[]): string => {
-  const totalRoi = calcTotalRoi(trades);
-  const maxDrawdown = calcMaxDrawdown(trades);
-
-  if (maxDrawdown === 0) {
-    return totalRoi > 0 ? "∞" : "0";
-  }
-
-  return (totalRoi / maxDrawdown).toFixed(2);
-};
-
 export const calcStreaks = (trades: Trade[]) => {
-  const sorted = [...trades].sort(
-    (a, b) => getTradeDate(a).getTime() - getTradeDate(b).getTime(),
-  );
-  let bestStreak = 0,
-    worstStreak = 0,
-    curW = 0,
-    curL = 0;
-  sorted.forEach((t) => {
-    if (t.result === "win") {
-      curW++;
-      curL = 0;
-      if (curW > bestStreak) bestStreak = curW;
-    } else if (t.result === "loss") {
-      curL++;
-      curW = 0;
-      if (curL > worstStreak) worstStreak = curL;
+  const outcomes = sortTrades(trades).map(getOutcome);
+  let best = 0;
+  let worst = 0;
+  let w = 0;
+  let l = 0;
+  outcomes.forEach((o) => {
+    if (o === "win") {
+      w++;
+      l = 0;
+      best = Math.max(best, w);
+    } else if (o === "loss") {
+      l++;
+      w = 0;
+      worst = Math.max(worst, l);
+    } else {
+      w = 0;
+      l = 0;
     }
   });
-  const last = sorted[sorted.length - 1];
-  const currentStreak = last ? (last.result === "win" ? curW : -curL) : 0;
-  return { bestStreak, worstStreak, currentStreak };
+  const last = outcomes[outcomes.length - 1];
+  const current = last === "win" ? w : last === "loss" ? -l : 0;
+  return { bestStreak: best, worstStreak: worst, currentStreak: current };
 };
-
-export const calcDailyLoss = (trades: Trade[], todayStart: Date): number => {
-  const today = trades.filter((t) => getTradeDate(t) >= todayStart);
-  const loss = today.reduce((s, t) => {
-    const pnl = getTradePnl(t);
-    return pnl < 0 ? s + Math.abs(pnl) : s;
-  }, 0);
-  return loss;
-};
-
-export const calcWeeklyDrawdown = (
-  trades: Trade[],
-  weekStart: Date,
-): number => {
-  const weekTrades = trades.filter((t) => getTradeDate(t) >= weekStart);
-
-  return calcMaxDrawdown(weekTrades);
-};
-
-export const calcTradesToday = (trades: Trade[], todayStart: Date): number =>
-  trades.filter((t) => getTradeDate(t) >= todayStart).length;
 
 export const buildEquityCurve = (trades: Trade[]) => {
-  const sorted = [...trades].sort(
-    (a, b) => getTradeDate(a).getTime() - getTradeDate(b).getTime(),
-  );
   let cumulative = 0;
-  return sorted.map((t) => {
-    cumulative += getTradeRoi(t);
+  return sortTrades(trades).map((t, i) => {
+    cumulative += getTradePnl(t);
     return {
+      trade: i + 1,
       label: getTradeDate(t).toLocaleDateString("en-US", {
         month: "short",
         day: "numeric",
@@ -346,40 +165,62 @@ export const buildEquityCurve = (trades: Trade[]) => {
   });
 };
 
-export const calcAllStats = (trades: Trade[]) => {
-  const totalTrades = trades.length;
-  const wins = trades.filter((t) => t.result === "win").length;
-  const losses = trades.filter((t) => t.result === "loss").length;
-  const winRate = calcWinRate(trades);
-  const totalRoi = calcTotalRoi(trades);
-  const averageRoi = calcAverageRoi(trades);
-  const profitFactor = calcProfitFactor(trades);
-  const avgWin = calcAvgWin(trades);
-  const avgLoss = calcAvgLoss(trades);
-  const avgRR = calcAvgRR(trades);
-  const expectancy = calcExpectancy(trades);
-  const maxDrawdown = calcMaxDrawdown(trades);
-  const recoveryFactor = calcRecoveryFactor(trades);
-  const bestTrade = calcBestTrade(trades);
-  const worstTrade = calcWorstTrade(trades);
-  const streaks = calcStreaks(trades);
+export const calcAllStats = (trades: Trade[], currentBalance = 0) => {
+  const sorted = sortTrades(trades);
+  const pnls = sorted.map(getTradePnl);
+  const outcomes = sorted.map(getOutcome);
+  const total = sorted.length;
+  let wins = 0;
+  let losses = 0;
+  let breakeven = 0;
+  let grossProfit = 0;
+  let grossLoss = 0;
+  pnls.forEach((p, i) => {
+    if (outcomes[i] === "win") {
+      wins++;
+      grossProfit += Math.max(p, 0);
+    } else if (outcomes[i] === "loss") {
+      losses++;
+      grossLoss += Math.abs(Math.min(p, 0));
+    } else {
+      breakeven++;
+    }
+  });
+  const netPnl = pnls.reduce((a, b) => a + b, 0);
+  const avgWin = wins ? grossProfit / wins : 0;
+  const avgLoss = losses ? grossLoss / losses : 0;
+
+  let startBalance = 0;
+  if (currentBalance > 0 && currentBalance - netPnl > 0)
+    startBalance = currentBalance - netPnl;
+  else if (total) startBalance = parseNum(sorted[0].account_balance);
+
+  const maxDrawdown = calcMaxDrawdown(sorted, startBalance);
 
   return {
-    totalTrades,
+    totalTrades: total,
     wins,
     losses,
-    winRate,
-    totalRoi,
-    averageRoi,
-    profitFactor,
+    breakeven,
+    winRate: total ? (wins / total) * 100 : 0,
+    netPnl,
+    grossProfit,
+    grossLoss,
     avgWin,
     avgLoss,
-    avgRR,
-    expectancy,
+    expectancy: total ? netPnl / total : 0,
+    profitFactor:
+      grossLoss > 0 ? grossProfit / grossLoss : grossProfit > 0 ? Infinity : 0,
+    avgRR: avgLoss > 0 ? avgWin / avgLoss : (null as number | null),
     maxDrawdown,
-    recoveryFactor,
-    bestTrade,
-    worstTrade,
-    ...streaks,
+    recoveryFactor:
+      maxDrawdown.amount > 0
+        ? netPnl / maxDrawdown.amount
+        : netPnl > 0
+          ? Infinity
+          : 0,
+    bestTrade: total ? Math.max(...pnls) : 0,
+    worstTrade: total ? Math.min(...pnls) : 0,
+    ...calcStreaks(sorted),
   };
 };

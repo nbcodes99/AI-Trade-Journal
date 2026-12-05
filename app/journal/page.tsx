@@ -44,6 +44,7 @@ import {
   CheckCircle2,
   Info,
 } from "lucide-react";
+import Link from "next/link";
 
 const calcTrade = (
   entry: number,
@@ -130,23 +131,7 @@ const SETUP_OPTIONS = [
   { value: "ict_ob", label: "ICT Order Block" },
   { value: "ict_fvg", label: "ICT Fair Value Gap" },
   { value: "smc", label: "SMC" },
-  { value: "liquidity_grab", label: "Liquidity Grab / Stop Hunt" },
-  // { value: "demand_zone", label: "Supply & Demand Zone" },
-  // { value: "sr_flip", label: "S/R Level Flip" },
-  { value: "trendline_break", label: "Trendline Break & Retest" },
-  // { value: "bull_flag", label: "Bull Flag Continuation" },
-  // { value: "bear_flag", label: "Bear Flag Continuation" },
-  // { value: "ascending_triangle", label: "Ascending Triangle Breakout" },
-  // { value: "descending_triangle", label: "Descending Triangle Breakdown" },
-  // { value: "double_bottom", label: "Double Bottom Reversal" },
-  // { value: "double_top", label: "Double Top Reversal" },
-  // { value: "head_shoulders", label: "Head & Shoulders" },
-  // { value: "golden_cross", label: "Golden Cross (MA Cross)" },
-  // { value: "death_cross", label: "Death Cross (MA Cross)" },
-  // { value: "rsi_divergence", label: "RSI Divergence" },
-  // { value: "macd_crossover", label: "MACD Signal Crossover" },
-  // { value: "vwap_reclaim", label: "VWAP Reclaim / Rejection" },
-  { value: "opening_range", label: "Opening Range Breakout" },
+  { value: "liquidity", label: "Liquidity" },
   { value: "news", label: "News" },
   { value: "price_action", label: "Price Action" },
   { value: "scalp", label: "Scalp" },
@@ -474,15 +459,12 @@ export default function Journal() {
               className="hidden"
               onChange={handleFileUpload}
             />
-            <Button
-              variant="outline"
-              size="sm"
-              className="gap-2"
-              onClick={() => fileRef.current?.click()}
-              disabled={csvLoading}
-            >
-              <Upload className="h-4 w-4" />
-              {csvLoading ? "Reading..." : "Import CSV"}
+
+            <Button variant="outline" size="sm">
+              <Link href="/brokers" className="flex gap-2">
+                <Upload className="h-4 w-4" />
+                Import
+              </Link>
             </Button>
           </div>
         </div>
