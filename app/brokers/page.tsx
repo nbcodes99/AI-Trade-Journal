@@ -131,64 +131,6 @@ const BROKERS: BrokerConfig[] = [
     website: "https://www.icmarkets.com",
   },
   {
-    id: "pepperstone",
-    name: "Pepperstone",
-    abbreviation: "PP",
-    color: "#00B386",
-    bgColor: "rgba(0,179,134,0.12)",
-    description:
-      "Award-winning global CFD and forex broker with fast execution.",
-    platforms: ["mt4", "mt5"],
-    popularServers: [
-      "Pepperstone-Live01",
-      "Pepperstone-Demo01",
-      "Pepperstone-EdgeLive01",
-    ],
-    website: "https://www.pepperstone.com",
-  },
-  {
-    id: "xm",
-    name: "XM",
-    abbreviation: "XM",
-    color: "#E31E25",
-    bgColor: "rgba(227,30,37,0.12)",
-    description:
-      "Global multi-asset broker regulated in multiple jurisdictions.",
-    platforms: ["mt4", "mt5"],
-    popularServers: ["XMGlobal-Real", "XMGlobal-Demo", "XMGlobal-Real 3"],
-    website: "https://www.xm.com",
-  },
-  {
-    id: "hfm",
-    name: "HFM",
-    abbreviation: "HF",
-    color: "#E4002B",
-    bgColor: "rgba(228,0,43,0.12)",
-    description:
-      "HF Markets, widely used across Africa with local payment options.",
-    platforms: ["mt4", "mt5"],
-    popularServers: [
-      "HFMarketsGlobal-Live",
-      "HFMarketsSV-Live",
-      "HFMarketsGlobal-Demo",
-    ],
-    website: "https://www.hfm.com",
-  },
-  {
-    id: "fxpro",
-    name: "FXPro",
-    abbreviation: "FX",
-    color: "#2563EB",
-    bgColor: "rgba(37,99,235,0.12)",
-    description:
-      "Established global broker offering MT4 and MT5 with deep liquidity.",
-    platforms: ["mt4", "mt5"],
-    popularServers: [],
-    serverHint:
-      "Find your exact server name in your FXPro portal under your MT account details.",
-    website: "https://www.fxpro.com",
-  },
-  {
     id: "oanda",
     name: "OANDA",
     abbreviation: "OA",
@@ -356,12 +298,16 @@ function BrokerAvatar({
   size = "md",
 }: {
   broker: BrokerConfig;
-  size?: "sm" | "md";
+  size?: "sm" | "md" | "card";
 }) {
   return (
     <div
       className={`flex items-center justify-center rounded-2xl font-extrabold shrink-0 ${
-        size === "sm" ? "h-10 w-10 text-xs" : "h-12 w-12 text-sm"
+        size === "sm"
+          ? "h-10 w-10 text-xs"
+          : size === "card"
+            ? "h-10 w-10 text-xs sm:h-12 sm:w-12 sm:text-sm"
+            : "h-12 w-12 text-sm"
       }`}
       style={{
         backgroundColor: broker.bgColor,
@@ -676,9 +622,9 @@ function ConnectionCard({
       exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.2 } }}
       className="rounded-2xl border border-border bg-card overflow-hidden"
     >
-      <div className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5 border-b border-border/50">
+      <div className="flex flex-col gap-3 p-3 sm:gap-4 sm:flex-row sm:items-center sm:justify-between sm:p-5 border-b border-border/50">
         <div className="flex items-center gap-3 min-w-0">
-          <BrokerAvatar broker={avatar} />
+          <BrokerAvatar broker={avatar} size="card" />
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <p className="text-sm font-bold text-foreground">{name}</p>
@@ -692,8 +638,11 @@ function ConnectionCard({
               </div>
             </div>
             <p className="text-xs text-muted-foreground font-mono mt-0.5 break-all">
-              #{connection.account_login} · {connection.platform?.toUpperCase()}{" "}
-              · {connection.server_name}
+              #{connection.account_login} · {connection.platform?.toUpperCase()}
+              <span className="hidden sm:inline">
+                {" "}
+                · {connection.server_name}
+              </span>
             </p>
           </div>
         </div>
@@ -721,11 +670,18 @@ function ConnectionCard({
                 ) : (
                   <Link2 className="h-3 w-3" />
                 )}
-                {busyAction === "reconnect"
-                  ? "Reconnecting..."
-                  : cooling
-                    ? `Reconnect in ${formatWait(waitMs)}`
-                    : "Reconnect"}
+                {busyAction === "reconnect" ? (
+                  "Reconnecting..."
+                ) : cooling ? (
+                  <>
+                    <span className="sm:hidden">{formatWait(waitMs)}</span>
+                    <span className="hidden sm:inline">
+                      {`Reconnect in ${formatWait(waitMs)}`}
+                    </span>
+                  </>
+                ) : (
+                  "Reconnect"
+                )}
               </Button>
 
               <AlertDialog>
@@ -831,16 +787,16 @@ function ConnectionCard({
         </AnimatePresence>
       </div>
 
-      <div className="grid grid-cols-3 divide-x divide-border/50">
-        <div className="p-3 text-center min-w-0">
+      <div className="grid grid-cols-2 sm:grid-cols-3 divide-x divide-border/50">
+        <div className="p-2.5 sm:p-3 text-center min-w-0">
           <p className="text-[9px] sm:text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-1 truncate">
             Synced
           </p>
-          <p className="text-lg font-extrabold text-primary">
+          <p className="text-base sm:text-lg font-extrabold text-primary">
             {connection.trades_synced || 0}
           </p>
         </div>
-        <div className="p-3 text-center min-w-0">
+        <div className="p-2.5 sm:p-3 text-center min-w-0">
           <p className="text-[9px] sm:text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-1 truncate">
             Last Sync
           </p>
@@ -852,7 +808,7 @@ function ConnectionCard({
               : "Never"}
           </p>
         </div>
-        <div className="p-3 text-center min-w-0">
+        <div className="hidden sm:block p-3 text-center min-w-0">
           <p className="text-[9px] sm:text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-1 truncate">
             Auto-Sync
           </p>
@@ -870,7 +826,7 @@ function ConnectionCard({
       </div>
 
       {disconnected && connection.sync_error && (
-        <div className="flex items-start gap-2 px-4 py-2.5 bg-destructive/5 border-t border-destructive/20">
+        <div className="flex items-start gap-2 px-3 py-2 sm:px-4 sm:py-2.5 bg-destructive/5 border-t border-destructive/20">
           <AlertTriangle className="h-3.5 w-3.5 text-destructive shrink-0 mt-0.5" />
           <p className="text-xs text-destructive break-words min-w-0">
             {connection.sync_error}
@@ -879,27 +835,48 @@ function ConnectionCard({
       )}
 
       {disconnected && (
-        <div className="flex items-start gap-2 px-4 py-2.5 bg-muted/20 border-t border-border/50">
+        <div className="flex items-start gap-2 px-3 py-2 sm:px-4 sm:py-2.5 bg-muted/20 border-t border-border/50">
           {cooling ? (
             <Clock className="h-3.5 w-3.5 text-muted-foreground shrink-0 mt-0.5" />
           ) : (
             <Link2Off className="h-3.5 w-3.5 text-muted-foreground shrink-0 mt-0.5" />
           )}
           <p className="text-xs text-muted-foreground break-words min-w-0">
-            {cooling
-              ? `Syncing stopped because the window ended. Each account gets one window every 24 hours, so you can reconnect in ${formatWait(waitMs)}. Your synced trades stay in Glint.`
-              : "Syncing is off. Press Reconnect to start a new window. Your synced trades stay in Glint."}
+            {cooling ? (
+              <>
+                <span className="sm:hidden">
+                  {`Window ended. You can reconnect in ${formatWait(waitMs)}.`}
+                </span>
+                <span className="hidden sm:inline">
+                  {`Syncing stopped because the window ended. Each account gets one window every 24 hours, so you can reconnect in ${formatWait(waitMs)}. Your synced trades stay in Glint.`}
+                </span>
+              </>
+            ) : (
+              <>
+                Syncing is off. Press Reconnect to start a new window.
+                <span className="hidden sm:inline">
+                  {" Your synced trades stay in Glint."}
+                </span>
+              </>
+            )}
           </p>
         </div>
       )}
 
       {windowOpen && connection.sync_status !== "deploying" && (
-        <div className="flex items-start gap-2 px-4 py-2.5 bg-muted/20 border-t border-border/50">
+        <div className="flex items-start gap-2 px-3 py-2 sm:px-4 sm:py-2.5 bg-muted/20 border-t border-border/50">
           <Clock className="h-3.5 w-3.5 text-muted-foreground shrink-0 mt-0.5" />
           <p className="text-xs text-muted-foreground break-words min-w-0">
-            Syncing every 30 minutes. This window ends{" "}
-            {formatDistanceToNow(new Date(windowEnd), { addSuffix: true })},
-            then the account disconnects and can be reconnected after 24 hours.
+            <span className="sm:hidden">
+              Window ends{" "}
+              {formatDistanceToNow(new Date(windowEnd), { addSuffix: true })}.
+            </span>
+            <span className="hidden sm:inline">
+              Syncing every 30 minutes. This window ends{" "}
+              {formatDistanceToNow(new Date(windowEnd), { addSuffix: true })},
+              then the account disconnects and can be reconnected after 24
+              hours.
+            </span>
           </p>
         </div>
       )}
@@ -907,7 +884,7 @@ function ConnectionCard({
       {!disconnected &&
         connection.sync_status === "error" &&
         connection.sync_error && (
-          <div className="flex items-start gap-2 px-4 py-2.5 bg-destructive/5 border-t border-destructive/20">
+          <div className="flex items-start gap-2 px-3 py-2 sm:px-4 sm:py-2.5 bg-destructive/5 border-t border-destructive/20">
             <AlertTriangle className="h-3.5 w-3.5 text-destructive shrink-0 mt-0.5" />
             <p className="text-xs text-destructive break-words min-w-0">
               {connection.sync_error}
@@ -916,11 +893,14 @@ function ConnectionCard({
         )}
 
       {!disconnected && connection.sync_status === "deploying" && (
-        <div className="flex items-start gap-2 px-4 py-2.5 bg-amber-500/5 border-t border-amber-500/20">
+        <div className="flex items-start gap-2 px-3 py-2 sm:px-4 sm:py-2.5 bg-amber-500/5 border-t border-amber-500/20">
           <Loader2 className="h-3.5 w-3.5 text-amber-500 animate-spin shrink-0 mt-0.5" />
           <p className="text-xs text-amber-600">
-            Connecting to MetaTrader... this takes 1–3 minutes. Page will
-            auto-update.
+            <span className="sm:hidden">Connecting... 1–3 minutes.</span>
+            <span className="hidden sm:inline">
+              Connecting to MetaTrader... this takes 1–3 minutes. Page will
+              auto-update.
+            </span>
           </p>
         </div>
       )}
@@ -961,7 +941,7 @@ function BrokerCard({
           </a>
         ) : (
           broker.generic && (
-            <span className="rounded-full border border-primary/30 bg-primary/10 px-1.5 py-0.5 text-[9px] font-bold text-primary">
+            <span className="hidden sm:inline-block rounded-full border border-primary/30 bg-primary/10 px-1.5 py-0.5 text-[9px] font-bold text-primary">
               ANY MT4/MT5
             </span>
           )
@@ -988,9 +968,11 @@ function BrokerCard({
             ))
           )}
         </div>
-        <p className="mt-2 line-clamp-2 text-[11px] leading-relaxed text-muted-foreground sm:text-xs">
-          {broker.comingSoon ? broker.comingSoonNote : broker.description}
-        </p>
+        <div className="hidden sm:block">
+          <p className="mt-2 line-clamp-2 text-[11px] leading-relaxed text-muted-foreground sm:text-xs">
+            {broker.comingSoon ? broker.comingSoonNote : broker.description}
+          </p>
+        </div>
       </div>
 
       <Button
@@ -1337,7 +1319,7 @@ export default function BrokersPage() {
       <div className="border-b border-border bg-background/80 backdrop-blur-sm sticky top-0 z-10 px-4 sm:px-6 py-3 sm:py-4">
         <div className="max-w-4xl mx-auto flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/15">
+            <div className="hidden sm:flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/15">
               <Activity className="h-4 w-4 text-primary" />
             </div>
             <div className="min-w-0">
@@ -1369,52 +1351,7 @@ export default function BrokersPage() {
         </div>
       </div>
 
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6 sm:space-y-8">
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="rounded-2xl border border-primary/20 bg-primary/5 p-4 sm:p-5"
-        >
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-            <div className="flex items-start sm:items-center gap-3 min-w-0">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/20 shrink-0">
-                <Zap className="h-5 w-5 text-primary" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-sm font-bold text-foreground">
-                  Automatic Trade Sync
-                </p>
-                <p className="text-xs text-muted-foreground leading-relaxed">
-                  Connect your MT4/MT5 broker or prop firm account and every
-                  closed trade syncs to Glint automatically.
-                </p>
-              </div>
-            </div>
-            <div className="grid grid-cols-3 gap-2 sm:gap-3 sm:shrink-0">
-              {[
-                {
-                  label: "Brokers",
-                  value: String(BROKERS.filter((b) => !b.generic).length),
-                },
-                { label: "Sync Freq", value: "30m" },
-                { label: "History", value: "All" },
-              ].map((s) => (
-                <div
-                  key={s.label}
-                  className="text-center rounded-xl bg-primary/10 px-2 sm:px-3 py-2"
-                >
-                  <p className="text-base font-extrabold text-primary">
-                    {s.value}
-                  </p>
-                  <p className="text-[9px] font-bold uppercase tracking-widest text-primary/70">
-                    {s.label}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </motion.div>
-
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 py-4 sm:py-8 space-y-5 sm:space-y-8">
         {connections.length > 0 && (
           <div className="space-y-3">
             <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
@@ -1460,7 +1397,7 @@ export default function BrokersPage() {
               {Array.from({ length: 6 }).map((_, i) => (
                 <div
                   key={i}
-                  className="h-44 rounded-2xl bg-muted/30 animate-pulse"
+                  className="h-36 sm:h-44 rounded-2xl bg-muted/30 animate-pulse"
                 />
               ))}
             </div>
@@ -1501,7 +1438,7 @@ export default function BrokersPage() {
           <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground mb-3">
             How It Works
           </p>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-3 gap-2 sm:gap-3">
             {[
               {
                 step: "1",
@@ -1521,16 +1458,16 @@ export default function BrokersPage() {
             ].map((s) => (
               <div
                 key={s.step}
-                className="rounded-2xl border border-border bg-card p-4 flex sm:block items-start gap-3"
+                className="rounded-2xl border border-border bg-card p-3 sm:p-4 flex flex-col items-center text-center gap-1.5 sm:block sm:text-left sm:gap-3"
               >
                 <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground text-xs font-extrabold sm:mb-3">
                   {s.step}
                 </div>
                 <div className="min-w-0">
-                  <p className="text-sm font-bold text-foreground mb-1">
+                  <p className="text-sm font-bold text-foreground sm:mb-1">
                     {s.title}
                   </p>
-                  <p className="text-xs text-muted-foreground leading-relaxed">
+                  <p className="hidden sm:block text-xs text-muted-foreground leading-relaxed">
                     {s.desc}
                   </p>
                 </div>
@@ -1539,7 +1476,7 @@ export default function BrokersPage() {
           </div>
         </motion.div>
 
-        <div className="rounded-2xl border border-border bg-muted/20 p-4">
+        <div className="rounded-2xl border border-border bg-muted/20 p-3 sm:p-4">
           <div className="flex items-start gap-3">
             <Lock className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
             <div className="space-y-1 min-w-0">
@@ -1547,9 +1484,15 @@ export default function BrokersPage() {
                 Your credentials are safe
               </p>
               <p className="text-xs text-muted-foreground leading-relaxed">
-                Passwords are encrypted with AES-256 before being stored. Glint
-                only reads your trade history. No withdrawals, no trades, no
-                account modifications. You can disconnect at any time.
+                <span className="sm:hidden">
+                  Encrypted with AES-256. Read-only access. Disconnect any time.
+                </span>
+                <span className="hidden sm:inline">
+                  Passwords are encrypted with AES-256 before being stored.
+                  Glint only reads your trade history. No withdrawals, no
+                  trades, no account modifications. You can disconnect at any
+                  time.
+                </span>
               </p>
             </div>
           </div>

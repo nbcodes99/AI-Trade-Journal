@@ -19,8 +19,8 @@ export function BottomNav() {
 
   return (
     <nav
-      className="md:hidden fixed bottom-0 left-0 right-0 z-30 border-t border-border bg-background/90 backdrop-blur-xl"
-      style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+      className="md:hidden fixed left-3 right-3 z-30 rounded-2xl border border-border bg-background/80 shadow-lg backdrop-blur-xl"
+      style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 12px)" }}
     >
       <div className="grid grid-cols-4 h-16">
         {ITEMS.map((item) => {
